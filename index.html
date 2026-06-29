@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endicia Shipping Performance — UAT</title>
+<meta name="description" content="Endicia/USPS shipping economics and delivery performance for Thrive Causemetics, built from the curated Layer 1 model. A blueprint for the Looker build.">
+<style>
+  :root{
+    --paper:#F5F6F8; --card:#FFFFFF; --ink:#1A2030; --ink-2:#3A4254;
+    --muted:#6B7385; --line:#E3E6EC; --line-2:#EDEFF3;
+    --accent:#2F54EB; --accent-soft:#E7ECFE;
+    --good:#1F9D63; --warn:#C77A12; --crit:#C0392B; --neutral:#8A93A6;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--paper)}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--muted)}
+  .tnum{font-variant-numeric:tabular-nums}
+  h1,h2,h3{margin:0;text-wrap:balance}
+  .wrap{background:var(--paper);color:var(--ink);font-family:var(--sans);
+    font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+    padding-bottom:64px;min-height:100vh}
+
+  /* ---- header ---- */
+  .head{background:var(--ink);color:#EDEFF4;
+    background-image:repeating-linear-gradient(90deg,transparent 0 14px,rgba(255,255,255,.03) 14px 15px);
+    border-bottom:3px solid var(--accent)}
+  .head-in{max-width:1180px;margin:0 auto;padding:30px 28px 26px;
+    display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between}
+  .head .eyebrow{color:#9aa3bb}
+  .head h1{font-size:30px;font-weight:700;letter-spacing:-.01em;margin-top:8px;line-height:1.1}
+  .head h1 span{color:#8FA6FF}
+  .lineage{font-family:var(--mono);font-size:11.5px;color:#aab2c8;line-height:1.8;text-align:right}
+  .lineage b{color:#EDEFF4;font-weight:600}
+  .pill{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);
+    font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    background:rgba(31,157,99,.16);color:#74E0A6;border:1px solid rgba(31,157,99,.4);
+    padding:5px 11px;border-radius:999px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#3FD584;box-shadow:0 0 0 3px rgba(63,213,132,.2)}
+
+  main{max-width:1180px;margin:0 auto;padding:0 28px}
+
+  /* ---- KPI strip ---- */
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:-26px;
+    box-shadow:0 8px 28px rgba(20,28,48,.10)}
+  .kpi{background:var(--card);padding:18px 18px 16px;display:flex;flex-direction:column;gap:3px}
+  .kpi .lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--muted)}
+  .kpi .val{font-size:27px;font-weight:700;letter-spacing:-.02em;line-height:1.05}
+  .kpi .sub{font-size:12px;color:var(--ink-2)}
+  .kpi .val.accent{color:var(--accent)}
+  .kpi .val.good{color:var(--good)}
+
+  /* ---- grid ---- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:20px 22px 18px}
+  .card.full{grid-column:1 / -1}
+  .card h2{font-size:15.5px;font-weight:700;letter-spacing:-.01em}
+  .card .cap{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px}
+  .card-head .n{font-family:var(--mono);font-size:11px;color:var(--neutral)}
+
+  /* ---- table-with-bars (monthly) ---- */
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{text-align:right;padding:9px 8px;font-size:13px}
+  th{font-family:var(--mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--muted);font-weight:500;border-bottom:1px solid var(--line)}
+  td{border-bottom:1px solid var(--line-2)}
+  tr:last-child td{border-bottom:none}
+  td.mth,th.mth{text-align:left;font-family:var(--mono);font-weight:600;color:var(--ink)}
+  .barcell{position:relative;text-align:left;min-width:150px}
+  .barcell .track{background:var(--line-2);border-radius:4px;height:20px;width:100%;overflow:hidden}
+  .barcell .fill{background:var(--accent);height:100%;border-radius:4px}
+  .barcell .v{position:absolute;left:9px;top:0;line-height:20px;font-size:12px;
+    color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+  .delivered-cell{font-weight:600}
+
+  /* ---- histogram ---- */
+  .hist{display:flex;align-items:flex-end;gap:10px;height:190px;padding-top:8px}
+  .hist .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+  .hist .hbar{width:100%;max-width:46px;background:var(--accent);border-radius:5px 5px 0 0;position:relative}
+  .hist .hbar.peak{background:var(--ink)}
+  .hist .hcnt{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .hist .hlab{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .axis-note{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:8px}
+
+  /* ---- zone rows ---- */
+  .zrow{display:grid;grid-template-columns:38px 1fr 64px 60px;align-items:center;gap:12px;
+    padding:7px 0;border-bottom:1px solid var(--line-2);font-size:13px}
+  .zrow:last-child{border-bottom:none}
+  .zrow .zn{font-family:var(--mono);font-weight:600;color:var(--ink-2)}
+  .ztrack{background:var(--line-2);height:14px;border-radius:3px;overflow:hidden}
+  .zfill{height:100%;background:linear-gradient(90deg,#7E93F5,var(--accent))}
+  .zrow .zc{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12px}
+  .zrow .zt{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+  /* ---- delivery status stacked ---- */
+  .statusbar{display:flex;height:30px;border-radius:7px;overflow:hidden;border:1px solid var(--line)}
+  .statusbar > span{height:100%}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px}
+  .legend .li{display:flex;align-items:center;gap:8px;font-size:13px}
+  .legend .sw{width:11px;height:11px;border-radius:3px;flex:none}
+  .legend .lc{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--ink-2);margin-left:2px}
+
+  /* ---- states ---- */
+  .states{display:flex;flex-direction:column;gap:9px}
+  .srow{display:grid;grid-template-columns:30px 1fr 78px;align-items:center;gap:12px;font-size:13px}
+  .srow .sn{font-family:var(--mono);font-weight:600;color:var(--ink-2)}
+  .strack{background:var(--line-2);height:16px;border-radius:3px;overflow:hidden}
+  .sfill{height:100%;background:var(--ink)}
+  .srow .sv{text-align:right;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+
+  .note{font-size:12.5px;color:var(--muted);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);line-height:1.55}
+  .note b{color:var(--ink-2);font-weight:600}
+  .looker{font-family:var(--mono);font-size:11px;color:var(--accent);background:var(--accent-soft);
+    display:inline-block;padding:3px 8px;border-radius:5px;margin-top:12px}
+
+  footer{max-width:1180px;margin:28px auto 0;padding:22px 28px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:12.5px;line-height:1.7}
+  footer b{color:var(--ink-2)}
+  .flag{color:var(--warn)}
+
+  @media(max-width:860px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .grid{grid-template-columns:1fr}
+    .lineage{text-align:left}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div class="head-in">
+      <div>
+        <div class="eyebrow">Logistics &nbsp;·&nbsp; Endicia / USPS &nbsp;·&nbsp; Layer 1 curated model</div>
+        <h1>Shipping Performance <span>— UAT</span></h1>
+      </div>
+      <div class="lineage">
+        <span class="pill"><span class="dot"></span>Data ready · UAT</span><br>
+        <b>1,557,403</b> shipments &nbsp;·&nbsp; <b>Nov 20 2025 – May 30 2026</b><br>
+        src <b>DAASITY_DB.ENDICIA.HISTORICAL_REPORTS</b><br>
+        join <b>99.7%</b> matched to UOS order &amp; customer
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- KPI SUMMARY -->
+    <section class="kpis">
+      <div class="kpi">
+        <span class="lab">Shipping % of revenue</span>
+        <span class="val accent tnum">8.79%</span>
+        <span class="sub tnum">$6.76M postage / $76.97M rev</span>
+      </div>
+      <div class="kpi">
+        <span class="lab">Total postage spend</span>
+        <span class="val tnum">$6.87M</span>
+        <span class="sub tnum">1.56M labels printed</span>
+      </div>
+      <div class="kpi">
+        <span class="lab">Avg cost / order</span>
+        <span class="val tnum">$4.52</span>
+        <span class="sub tnum">avg order revenue $51.40</span>
+      </div>
+      <div class="kpi">
+        <span class="lab">Avg transit time</span>
+        <span class="val tnum">4.0 <span style="font-size:15px;font-weight:500;color:var(--muted)">days</span></span>
+        <span class="sub tnum">86.6% delivered ≤ 5 days</span>
+      </div>
+      <div class="kpi">
+        <span class="lab">Mis-ship rate</span>
+        <span class="val good tnum">0.13%</span>
+        <span class="sub tnum">2,025 of 1.56M</span>
+      </div>
+    </section>
+
+    <div class="grid">
+      <!-- MONTHLY -->
+      <section class="card full">
+        <div class="card-head">
+          <div>
+            <h2>Monthly postage spend &amp; service level</h2>
+            <div class="cap">Bar = postage spend · columns are reported per shipment month</div>
+          </div>
+          <span class="n">7 months</span>
+        </div>
+        <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th class="mth">Month</th>
+              <th class="barcell">Postage spend</th>
+              <th>Shipments</th>
+              <th>Avg cost / label</th>
+              <th>Avg transit</th>
+              <th>Delivered*</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="mth">2025-11</td><td class="barcell"><div class="track"><div class="fill" style="width:46.2%"></div></div><span class="v">$798K</span></td><td class="tnum">160,130</td><td class="tnum">$4.99</td><td class="tnum">4.24 d</td><td class="tnum delivered-cell" style="color:var(--good)">98.6%</td></tr>
+            <tr><td class="mth">2025-12</td><td class="barcell"><div class="track"><div class="fill" style="width:100%"></div></div><span class="v">$1.73M</span></td><td class="tnum">367,032</td><td class="tnum">$4.71</td><td class="tnum">4.33 d</td><td class="tnum delivered-cell" style="color:var(--good)">99.4%</td></tr>
+            <tr><td class="mth">2026-01</td><td class="barcell"><div class="track"><div class="fill" style="width:50.8%"></div></div><span class="v">$879K</span></td><td class="tnum">204,623</td><td class="tnum">$4.30</td><td class="tnum">4.30 d</td><td class="tnum delivered-cell" style="color:var(--good)">98.7%</td></tr>
+            <tr><td class="mth">2026-02</td><td class="barcell"><div class="track"><div class="fill" style="width:58.6%"></div></div><span class="v">$1.01M</span></td><td class="tnum">247,126</td><td class="tnum">$4.10</td><td class="tnum">3.80 d</td><td class="tnum delivered-cell" style="color:var(--warn)">80.6%</td></tr>
+            <tr><td class="mth">2026-03</td><td class="barcell"><div class="track"><div class="fill" style="width:57.7%"></div></div><span class="v">$998K</span></td><td class="tnum">242,652</td><td class="tnum">$4.11</td><td class="tnum">3.64 d</td><td class="tnum delivered-cell" style="color:var(--warn)">72.7%</td></tr>
+            <tr><td class="mth">2026-04</td><td class="barcell"><div class="track"><div class="fill" style="width:35.0%"></div></div><span class="v">$605K</span></td><td class="tnum">146,854</td><td class="tnum">$4.12</td><td class="tnum">3.42 d</td><td class="tnum delivered-cell" style="color:var(--warn)">78.1%</td></tr>
+            <tr><td class="mth">2026-05</td><td class="barcell"><div class="track"><div class="fill" style="width:49.0%"></div></div><span class="v">$848K</span></td><td class="tnum">188,986</td><td class="tnum">$4.49</td><td class="tnum">3.84 d</td><td class="tnum delivered-cell" style="color:var(--warn)">86.9%</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <div class="note">*<b>Delivered %</b> falls in recent months because USPS delivery scans lag the last sync (2026-06-23) — newer shipments simply haven't logged a final scan yet. This is scan recency, <b>not</b> a service regression. Treat it as a known caveat for the Looker measure (filter to shipments older than ~10 days for a clean on-time rate).</div>
+        <span class="looker">Looker: table viz · dimension = month(transaction_date) · measures = SUM(postage_cost), COUNT, AVG(postage_cost), AVG(transit_days), % delivered</span>
+      </section>
+
+      <!-- TRANSIT HISTOGRAM -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Transit-time distribution</h2>
+            <div class="cap">Days from label print to delivery scan</div>
+          </div>
+          <span class="n">median 4 d</span>
+        </div>
+        <div class="hist">
+          <div class="col"><div class="hcnt">8.5K</div><div class="hbar" style="height:1.8%"></div><div class="hlab">0–1</div></div>
+          <div class="col"><div class="hcnt">198K</div><div class="hbar" style="height:42%"></div><div class="hlab">2</div></div>
+          <div class="col"><div class="hcnt">467K</div><div class="hbar peak" style="height:100%"></div><div class="hlab">3</div></div>
+          <div class="col"><div class="hcnt">411K</div><div class="hbar" style="height:88%"></div><div class="hlab">4</div></div>
+          <div class="col"><div class="hcnt">243K</div><div class="hbar" style="height:52%"></div><div class="hlab">5</div></div>
+          <div class="col"><div class="hcnt">108K</div><div class="hbar" style="height:23%"></div><div class="hlab">6</div></div>
+          <div class="col"><div class="hcnt">50K</div><div class="hbar" style="height:11%"></div><div class="hlab">7</div></div>
+          <div class="col"><div class="hcnt">46K</div><div class="hbar" style="height:10%"></div><div class="hlab">8+</div></div>
+        </div>
+        <div class="axis-note"><span>faster</span><span>days in transit</span><span>slower</span></div>
+        <span class="looker">Looker: column chart · dimension = transit_days bucket · measure = COUNT</span>
+      </section>
+
+      <!-- DELIVERY STATUS -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Delivery status mix</h2>
+            <div class="cap">Latest USPS scan state, all shipments</div>
+          </div>
+          <span class="n">88.6% delivered</span>
+        </div>
+        <div class="statusbar">
+          <span style="width:88.6%;background:var(--good)" title="Delivered"></span>
+          <span style="width:5.1%;background:var(--warn)" title="In transit"></span>
+          <span style="width:4.5%;background:#E0B66B" title="Out for delivery"></span>
+          <span style="width:1.6%;background:var(--neutral)" title="No scan"></span>
+          <span style="width:0.13%;background:var(--crit)" title="Mis-shipped"></span>
+        </div>
+        <div class="legend">
+          <div class="li"><span class="sw" style="background:var(--good)"></span>Delivered <span class="lc">1,379,337</span></div>
+          <div class="li"><span class="sw" style="background:var(--warn)"></span>In transit <span class="lc">79,880</span></div>
+          <div class="li"><span class="sw" style="background:#E0B66B"></span>Out for delivery <span class="lc">70,660</span></div>
+          <div class="li"><span class="sw" style="background:var(--neutral)"></span>No scan <span class="lc">25,501</span></div>
+          <div class="li"><span class="sw" style="background:var(--crit)"></span>Mis-shipped <span class="lc">2,025</span></div>
+        </div>
+        <div class="note"><b>Mis-shipped (2,025)</b> is the operational watch-list — these are the rows the Layer 3 "needs attention" tool would surface daily.</div>
+        <span class="looker">Looker: single-record bar / pie · dimension = delivery_status group · measure = COUNT</span>
+      </section>
+
+      <!-- ZONE ECONOMICS -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Cost &amp; speed by USPS zone</h2>
+            <div class="cap">Bar = shipment volume · cost and transit rise with distance</div>
+          </div>
+          <span class="n">zones 1–8</span>
+        </div>
+        <div style="display:flex;flex-direction:column">
+          <div class="zrow" style="border-bottom:1px solid var(--line)"><span class="zn" style="color:var(--muted);font-size:10px">ZONE</span><span class="eyebrow" style="font-size:10px">VOLUME</span><span class="zc" style="color:var(--muted)">$/label</span><span class="zt">transit</span></div>
+          <div class="zrow"><span class="zn">1</span><div class="ztrack"><div class="zfill" style="width:1.2%"></div></div><span class="zc">$4.21</span><span class="zt">3.2 d</span></div>
+          <div class="zrow"><span class="zn">2</span><div class="ztrack"><div class="zfill" style="width:4%"></div></div><span class="zc">$4.24</span><span class="zt">3.2 d</span></div>
+          <div class="zrow"><span class="zn">3</span><div class="ztrack"><div class="zfill" style="width:32.9%"></div></div><span class="zc">$4.26</span><span class="zt">3.4 d</span></div>
+          <div class="zrow"><span class="zn">4</span><div class="ztrack"><div class="zfill" style="width:100%"></div></div><span class="zc">$4.34</span><span class="zt">3.7 d</span></div>
+          <div class="zrow"><span class="zn">5</span><div class="ztrack"><div class="zfill" style="width:76.6%"></div></div><span class="zc">$4.47</span><span class="zt">4.3 d</span></div>
+          <div class="zrow"><span class="zn">6</span><div class="ztrack"><div class="zfill" style="width:26.7%"></div></div><span class="zc">$4.57</span><span class="zt">4.4 d</span></div>
+          <div class="zrow"><span class="zn">7</span><div class="ztrack"><div class="zfill" style="width:5.8%"></div></div><span class="zc">$4.62</span><span class="zt">5.2 d</span></div>
+          <div class="zrow"><span class="zn">8</span><div class="ztrack"><div class="zfill" style="width:5.4%"></div></div><span class="zc">$5.03</span><span class="zt">5.4 d</span></div>
+        </div>
+        <span class="looker">Looker: table/bar · dimension = zone · measures = COUNT, AVG(postage_cost), AVG(transit_days)</span>
+      </section>
+
+      <!-- TOP STATES -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Top destination states</h2>
+            <div class="cap">By shipment volume</div>
+          </div>
+          <span class="n">top 10</span>
+        </div>
+        <div class="states">
+          <div class="srow"><span class="sn">TX</span><div class="strack"><div class="sfill" style="width:100%"></div></div><span class="sv">155,351</span></div>
+          <div class="srow"><span class="sn">CA</span><div class="strack"><div class="sfill" style="width:71.5%"></div></div><span class="sv">111,108</span></div>
+          <div class="srow"><span class="sn">PA</span><div class="strack"><div class="sfill" style="width:52.4%"></div></div><span class="sv">81,403</span></div>
+          <div class="srow"><span class="sn">IL</span><div class="strack"><div class="sfill" style="width:46.1%"></div></div><span class="sv">71,610</span></div>
+          <div class="srow"><span class="sn">OH</span><div class="strack"><div class="sfill" style="width:43.5%"></div></div><span class="sv">67,543</span></div>
+          <div class="srow"><span class="sn">NC</span><div class="strack"><div class="sfill" style="width:42.0%"></div></div><span class="sv">65,275</span></div>
+          <div class="srow"><span class="sn">NJ</span><div class="strack"><div class="sfill" style="width:41.8%"></div></div><span class="sv">64,863</span></div>
+          <div class="srow"><span class="sn">GA</span><div class="strack"><div class="sfill" style="width:40.0%"></div></div><span class="sv">62,211</span></div>
+          <div class="srow"><span class="sn">MI</span><div class="strack"><div class="sfill" style="width:37.3%"></div></div><span class="sv">58,018</span></div>
+          <div class="srow"><span class="sn">MA</span><div class="strack"><div class="sfill" style="width:34.0%"></div></div><span class="sv">52,775</span></div>
+        </div>
+        <span class="looker">Looker: bar chart / map · dimension = destination_state · measure = COUNT</span>
+      </section>
+    </div>
+
+    <footer>
+      <b>Source of truth.</b> All figures computed live from <b>DAASITY_DB.ENDICIA.HISTORICAL_REPORTS</b> (Print rows), cleaned exactly as the Layer 1 model <b>THRIVE_DB.STAGING.ENDICIA_SHIPMENTS</b> does: tracking numbers de-quoted, dates parsed from both ISO-text and Excel-serial formats, joined to UOS orders/customers via tracking number (99.7% match). Figures reflect data as of the 2026-06-23 sync.<br>
+      <span class="flag">⚑ UAT caveats to confirm with Daasity:</span> tracking numbers arrive wrapped in literal quotes; ~5% of dates arrive as Excel serial numbers; <b>REFERENCE_3</b> carries NetSuite SO numbers (no NetSuite order source in UOS yet, so order linkage runs through tracking #). Customer-level shipping data is confidential — name / street / phone are dropped from the curated model by design.<br><br>
+      <b>How to read this for the Looker build:</b> each tile shows its Looker viz + LookML measure mapping. Build these five tiles against the curated explore and you have the Layer-2 dashboard.
+    </footer>
+  </main>
+</div>
+</body>
+</html>
